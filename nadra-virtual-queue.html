@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NADRA – Virtual Queue System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --nadra-green : #1B5E20;
+      --nadra-mid   : #2E7D32;
+      --nadra-light : #43A047;
+      --nadra-pale  : #E8F5E9;
+      --nadra-gold  : #F9A825;
+    }
+
+    body { font-family: 'Inter', sans-serif; background: #f1f4f1; }
+    h1,h2,h3,.font-display { font-family: 'Rajdhani', sans-serif; }
+
+    /* ── Animated queue number ── */
+    @keyframes pulse-green {
+      0%,100% { box-shadow: 0 0 0 0 rgba(67,160,71,.5); }
+      50%      { box-shadow: 0 0 0 18px rgba(67,160,71,0); }
+    }
+    .queue-ring { animation: pulse-green 2s ease-in-out infinite; }
+
+    /* ── Progress bar fill animation ── */
+    #progressBar { transition: width .8s cubic-bezier(.4,0,.2,1); }
+
+    /* ── Row slide in ── */
+    @keyframes slideUp {
+      from { opacity:0; transform:translateY(16px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .slide-up { animation: slideUp .5s ease both; }
+
+    /* ── Modal backdrop ── */
+    #modalBackdrop {
+      transition: opacity .3s;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ── Tick animation ── */
+    @keyframes checkPop {
+      0%   { transform:scale(0) rotate(-20deg); opacity:0; }
+      70%  { transform:scale(1.15); }
+      100% { transform:scale(1); opacity:1; }
+    }
+    .check-pop { animation: checkPop .5s cubic-bezier(.34,1.56,.64,1) both; }
+
+    /* ── Number flip ── */
+    @keyframes flipNum {
+      from { transform:translateY(-8px); opacity:0; }
+      to   { transform:translateY(0);    opacity:1; }
+    }
+    .flip { animation: flipNum .25s ease both; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width:5px; }
+    ::-webkit-scrollbar-thumb { background:#43A047; border-radius:99px; }
+  </style>
+</head>
+
+<body class="min-h-screen">
+
+  <!-- ══════════════════════════════════════════════
+    NAVBAR — NADRA Official Header
+  ══════════════════════════════════════════════════ -->
+  <nav style="background:var(--nadra-green)" class="px-6 py-3 shadow-lg">
+    <div class="max-w-4xl mx-auto flex items-center gap-4">
+      <!-- NADRA Emblem placeholder -->
+      <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow">
+        <svg viewBox="0 0 48 48" class="w-8 h-8" fill="none">
+          <circle cx="24" cy="24" r="20" fill="#1B5E20"/>
+          <path d="M14 34V14l10 12 10-12v20" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-display text-white text-2xl font-bold tracking-wide leading-none">NADRA</h1>
+        <p class="text-green-200 text-xs">National Database & Registration Authority</p>
+      </div>
+      <div class="ml-auto text-right hidden sm:block">
+        <p class="text-green-200 text-xs">Online Portal</p>
+        <p class="text-white text-xs font-semibold" id="liveClock">--:--:--</p>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════
+    MAIN CONTENT
+  ══════════════════════════════════════════════════ -->
+  <main class="max-w-4xl mx-auto px-4 py-8 space-y-6">
+
+    <!-- ── Row 1: Queue Number + Progress ── -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+      <!-- Queue Number Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 slide-up flex flex-col items-center text-center">
+        <p class="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-4">Your Queue Number</p>
+
+        <!-- Pulsing ring around number -->
+        <div class="queue-ring w-36 h-36 rounded-full flex items-center justify-center mb-4"
+             style="background:var(--nadra-pale);border:4px solid var(--nadra-light)">
+          <!-- id="queueNum" — JS yahan number update karta rahe ga -->
+          <span id="queueNum" class="font-display font-bold text-6xl" style="color:var(--nadra-green)">15</span>
+        </div>
+
+        <p class="text-sm text-gray-500 mb-1">People ahead of you</p>
+
+        <!-- Progress bar — JS width update karta hai -->
+        <div class="w-full bg-gray-100 rounded-full h-2 mt-3">
+          <div id="progressBar" class="h-2 rounded-full" style="background:var(--nadra-light);width:100%"></div>
+        </div>
+        <p class="text-xs text-gray-400 mt-2">Estimated wait: <span id="waitTime">30</span> seconds</p>
+      </div>
+
+      <!-- Status Timeline -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 slide-up" style="animation-delay:.1s">
+        <p class="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-4">Queue Status</p>
+
+        <div class="space-y-4">
+          <!-- Step 1 — Active -->
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white text-sm font-bold"
+                 style="background:var(--nadra-light)">✓</div>
+            <div>
+              <p class="text-sm font-semibold text-gray-700">Queue Joined</p>
+              <p class="text-xs text-gray-400">You are now in the virtual queue</p>
+            </div>
+          </div>
+
+          <!-- Step 2 — Waiting -->
+          <div class="flex items-start gap-3">
+            <div id="step2" class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-gray-100 text-gray-400 text-sm font-bold">2</div>
+            <div>
+              <p class="text-sm font-semibold text-gray-700">Processing</p>
+              <p class="text-xs text-gray-400">Waiting for your turn...</p>
+            </div>
+          </div>
+
+          <!-- Step 3 — Pending -->
+          <div class="flex items-start gap-3">
+            <div id="step3" class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-gray-100 text-gray-400 text-sm font-bold">3</div>
+            <div>
+              <p class="text-sm font-semibold text-gray-700">Your Turn</p>
+              <p class="text-xs text-gray-400">Redirecting to NADRA portal...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Row 2: Security Check (navigator info) ── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 slide-up" style="animation-delay:.2s">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--nadra-pale)">
+          🔒
+        </div>
+        <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">Security Check — Browser Info</p>
+        <!-- Green "verified" badge — dikhayega jab info load ho -->
+        <span id="verifiedBadge" class="ml-auto text-xs px-3 py-1 rounded-full font-semibold hidden"
+              style="background:#E8F5E9;color:var(--nadra-green)">✓ Verified</span>
+      </div>
+
+      <!-- Info grid — JS yahan data dalega -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="securityGrid">
+        <!-- JS createElement se yahan cards banenge -->
+      </div>
+    </div>
+
+    <!-- ── Row 3: Live Session Timer ── -->
+    <div class="rounded-2xl p-5 slide-up border flex items-center justify-between" style="animation-delay:.3s;background:var(--nadra-pale);border-color:#c8e6c9">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-widest mb-1" style="color:var(--nadra-mid)">Session Timer</p>
+        <p class="text-sm text-gray-600">Session warning in: <strong id="sessionCountdown" style="color:var(--nadra-green)">10</strong>s</p>
+      </div>
+      <div class="text-3xl">⏱️</div>
+    </div>
+
+  </main>
+
+
+  <!-- ══════════════════════════════════════════════
+    SESSION WARNING MODAL
+    — yeh chhupa hua hai, 10 seconds baad JS dikhayega
+  ══════════════════════════════════════════════════ -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 flex items-center justify-center hidden opacity-0"
+       style="background:rgba(0,0,0,.5)">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full mx-4 overflow-hidden">
+      <!-- Modal Header — warning color -->
+      <div class="px-6 pt-6 pb-4 text-center">
+        <div class="w-16 h-16 rounded-full flex items-center justify-center text-3xl mx-auto mb-4"
+             style="background:#FFF8E1">⚠️</div>
+        <h3 class="font-display text-xl font-bold text-gray-800">Session Expiring Soon!</h3>
+        <p class="text-gray-500 text-sm mt-2">
+          Please keep this tab open.<br/>
+          Closing it will remove you from the queue.
+        </p>
+      </div>
+      <!-- Progress bar inside modal -->
+      <div class="px-6 pb-2">
+        <div class="w-full bg-gray-100 rounded-full h-1.5">
+          <div id="modalBar" class="h-1.5 rounded-full" style="background:var(--nadra-gold);width:100%;transition:width 10s linear"></div>
+        </div>
+      </div>
+      <div class="p-4">
+        <button onclick="closeModal()"
+                class="w-full py-3 rounded-xl font-semibold text-white"
+                style="background:var(--nadra-green)">
+          I Understand — Keep Tab Open
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════
+    JAVASCRIPT — Saara Logic Yahan Hai
+  ══════════════════════════════════════════════════ -->
+  <script>
+
+    /* ============================================================
+      🕐 CONCEPT 1: setInterval — Har 2 Second Baad Kuch Karo
+      ─────────────────────────────────────────────────────────────
+      setInterval(function, milliseconds) kaam karta hai aise:
+        → "Yeh function har X milliseconds baad chalate rehna"
+        → 1000ms = 1 second, 2000ms = 2 seconds
+
+      Yeh ek "interval ID" return karta hai.
+      Yeh ID zaroor variable mein save karo — baad mein band karne ke liye!
+
+      DANGER ⚠️: Agar clearInterval() na karo toh yeh
+      -1, -2, -3 karta chala jayega... forever!
+    ============================================================ */
+
+    let queueNumber = 15;     // Shuruat mein 15 log queue mein hain
+    const TOTAL     = 15;     // Original total — progress bar ke liye
+
+    // setInterval chalu kiya — interval ka ID save kiya
+    // Arrow function use ki andar — modern tarika
+    const queueInterval = setInterval(() => {
+
+      queueNumber--;  // Queue number se 1 kam karo (15→14→13...)
+
+      // ── HTML update karo — naya number dikhao ──
+      const el    = document.getElementById('queueNum');
+      el.textContent = queueNumber;
+
+      // Flip animation — number change hone par effect
+      el.classList.remove('flip');
+      void el.offsetWidth;       // Yeh ek trick hai — animation reset ke liye
+      el.classList.add('flip');
+
+      // ── Progress bar update karo ──
+      // Percentage: abhi kitne bache / total * 100
+      const pct = (queueNumber / TOTAL) * 100;
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('waitTime').textContent    = queueNumber * 2;
+
+      // ── Step 2 active karo jab half queue guzar jaye ──
+      if (queueNumber <= 7) {
+        document.getElementById('step2').style.background = 'var(--nadra-light)';
+        document.getElementById('step2').style.color      = 'white';
+        document.getElementById('step2').textContent      = '✓';
+      }
+
+      /* ============================================================
+        🛑 CONCEPT: clearInterval() — Timer Band Karna
+        ─────────────────────────────────────────────────────────────
+        Jab queue = 0, timer ZAROOR band karo!
+        clearInterval(id) se woh setInterval ruk jaata hai.
+        Bina is ke: -1, -2, -3... browser crash!
+      ============================================================ */
+      if (queueNumber <= 0) {
+
+        clearInterval(queueInterval);  // ✅ TIMER BAND KARO — ZAROORI!
+
+        // Step 3 complete dikhao
+        document.getElementById('step3').style.background = 'var(--nadra-light)';
+        document.getElementById('step3').style.color      = 'white';
+        document.getElementById('step3').textContent      = '✓';
+
+        // Number ke jagah check mark dikhao
+        document.getElementById('queueNum').textContent = '✓';
+        document.getElementById('queueNum').classList.add('check-pop');
+
+        /* ============================================================
+          🌐 CONCEPT 4: window.location — Page Redirect Karna
+          ─────────────────────────────────────────────────────────────
+          window.location = browser ka address bar
+          .href = URL change karo = user wahan chala jayega
+          Yeh bilkul aise hai jaise manually URL type karo
+        ============================================================ */
+        // 1.5 second baad redirect karo (user ko check mark dikhne do)
+        setTimeout(() => {
+          window.location.href = 'https://www.google.com/search?q=nadra+online+portal';
+        }, 1500);
+      }
+
+    }, 2000); // ← 2000ms = har 2 second baad chale ga
+
+
+    /* ============================================================
+      ⏰ CONCEPT 2: setTimeout — Ek Baar, Ek Delay Ke Baad
+      ─────────────────────────────────────────────────────────────
+      setTimeout(function, milliseconds):
+        → "Yeh function SIRF EK BAAR chalaana, X milliseconds baad"
+
+      setInterval vs setTimeout:
+        setInterval = "Har 2 second baad alarm bajao" (baar baar)
+        setTimeout  = "10 second baad alarm bajao"    (sirf ek baar)
+    ============================================================ */
+
+    // Session countdown — har second update karo
+    let sessionSecs = 10;
+    const sessionTimer = setInterval(() => {
+      sessionSecs--;
+      document.getElementById('sessionCountdown').textContent = sessionSecs;
+      if (sessionSecs <= 0) clearInterval(sessionTimer);
+    }, 1000);
+
+    // 10 second baad modal dikhao — SIRF EK BAAR
+    setTimeout(() => {
+      showModal();  // modal open karo (neeche define hai)
+    }, 10000);      // 10000ms = 10 seconds
+
+
+    /* ============================================================
+      🌐 CONCEPT 3: navigator — Browser Ki Info Pata Karna
+      ─────────────────────────────────────────────────────────────
+      navigator = browser ka "identity card"
+      Yeh ek built-in object hai — tum banate nahi, browser khud deta hai.
+
+      navigator.userAgent = ek lambi string jisme browser/OS info hoti hai
+      navigator.language  = user ki language (e.g. "en-US")
+      navigator.onLine    = true/false — internet hai ya nahi?
+
+      userAgent example:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+       AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+
+      Hum is string mein se useful info nikalte hain.
+    ============================================================ */
+
+    const ua = navigator.userAgent;  // poori userAgent string pakdi
+
+    // ── Browser detect karo ──
+    // String mein koi word hai ya nahi — .includes() se check karo
+    let browser = 'Unknown Browser';
+    if      (ua.includes('Edg'))     browser = '🔵 Microsoft Edge';
+    else if (ua.includes('OPR'))     browser = '🔴 Opera';
+    else if (ua.includes('Firefox')) browser = '🦊 Mozilla Firefox';
+    else if (ua.includes('Chrome'))  browser = '🟢 Google Chrome';
+    else if (ua.includes('Safari'))  browser = '🍎 Apple Safari';
+
+    // ── OS detect karo ──
+    let os = 'Unknown OS';
+    if      (ua.includes('Windows NT 10')) os = '🪟 Windows 10/11';
+    else if (ua.includes('Windows'))       os = '🪟 Windows';
+    else if (ua.includes('Mac OS X'))      os = '🍎 macOS';
+    else if (ua.includes('Android'))       os = '📱 Android';
+    else if (ua.includes('iPhone'))        os = '📱 iPhone (iOS)';
+    else if (ua.includes('Linux'))         os = '🐧 Linux';
+
+    // ── Mobile ya Desktop? ──
+    // userAgent mein "Mobi" hoga toh mobile hai
+    const isMobile = /Mobi|Android/i.test(ua);
+    const device   = isMobile ? '📱 Mobile Device' : '🖥️ Desktop / Laptop';
+
+    // ── Online/Offline status ──
+    const connection = navigator.onLine ? '🟢 Online' : '🔴 Offline';
+
+    // ── Language ──
+    const lang = navigator.language || 'Unknown';
+
+    // ── Ab yeh info cards mein dikhao — createElement se ──
+    const infoItems = [
+      { label: 'Browser',    value: browser    },
+      { label: 'OS',         value: os         },
+      { label: 'Device',     value: device     },
+      { label: 'Connection', value: connection },
+    ];
+
+    const grid = document.getElementById('securityGrid');
+
+    // forEach = array ke har item ke liye yeh karo
+    infoItems.forEach(item => {
+
+      // createElement — naya element banao
+      const card       = document.createElement('div');
+      card.className   = 'bg-gray-50 rounded-xl p-3 border border-gray-100';
+
+      const label      = document.createElement('p');
+      label.className  = 'text-xs text-gray-400 font-semibold uppercase tracking-wider mb-1';
+      label.textContent = item.label;
+
+      const value      = document.createElement('p');
+      value.className  = 'text-sm font-semibold text-gray-700';
+      value.textContent = item.value;
+
+      // appendChild — andar lagao
+      card.appendChild(label);   // label pehle
+      card.appendChild(value);   // phir value
+      grid.appendChild(card);    // grid mein card
+    });
+
+    // Verified badge dikhao
+    document.getElementById('verifiedBadge').classList.remove('hidden');
+
+
+    /* ============================================================
+      🔔 Modal Functions
+    ============================================================ */
+    function showModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.remove('hidden');
+
+      // Thodi der baad opacity 1 karo (smooth animation ke liye)
+      setTimeout(() => { backdrop.style.opacity = '1'; }, 10);
+
+      // Progress bar shrink karo (10 seconds mein)
+      setTimeout(() => {
+        document.getElementById('modalBar').style.width = '0%';
+      }, 100);
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.style.opacity = '0';
+      setTimeout(() => { backdrop.classList.add('hidden'); }, 300);
+    }
+
+
+    /* ============================================================
+      🕐 Live Clock — navbar mein time dikhao
+      setInterval se har second update
+    ============================================================ */
+    const clockInterval = setInterval(() => {
+      const now  = new Date();                  // aaj ki date/time
+      const time = now.toLocaleTimeString('en-PK'); // time string banao
+      document.getElementById('liveClock').textContent = time;
+    }, 1000);
+
+  </script>
+</body>
+</html>
